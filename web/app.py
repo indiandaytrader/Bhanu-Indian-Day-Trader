@@ -3731,8 +3731,8 @@ def _ensure_mc_extras(mc: dict, setup: dict | None = None) -> dict:
 def _api_timemachine() -> dict:
     data = poller_mod.get_timemachine()
     if data is None:
-        if poller_mod.is_running():
-            return {"error": "Background scan warming up", "html": ""}
+        # FIX 28 Nov 2026: compute on demand (cached) instead of returning
+        # a "warming up" error while the poller is running — see _api_flow.
         try:
             data = _cached("timemachine", 600, timecheck_mod.collect_timemachine)
         except Exception as exc:  # noqa: BLE001
