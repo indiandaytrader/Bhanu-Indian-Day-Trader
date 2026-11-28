@@ -69,9 +69,17 @@ class ChainTests(unittest.TestCase):
             self.assertEqual(requests.call_count, 2)
 
     def test_cold_dashboard_reads(self):
+        # FIX 28 Nov 2026: on a cold start the home APIs compute on demand
+        # (cached) instead of returning a "warming up" error that the page
+        # treats as a hard failure and never retries (market-closed days).
+        # Verify they attempt on-demand computation and never return a
+        # "warming" error.
         state = poller._fresh_state()
         state["running"] = True
-        with patch.object(poller, "STATE", state), patch.object(app, "_cached", side_effect=AssertionError):
+        with patch.object(poller, "STATE", state), patch.object(
+            app, "_cached", side_effect=AssertionError("on-demand called")
+        ) as cached:
             for response in (app._api_quotes(), app._api_flow(), app._api_sectors(),
                              app._api_intraday({}), app._api_tmmini(), app._api_levelsmini()):
-                self.assertIn("warming", response["error"])
+                self.assertNotIn("warming", str(response.get("error", "")))
+            self.assertGreater(cached.call_count, 0)
