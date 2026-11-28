@@ -473,7 +473,14 @@ function bhanuUpdateMarketBadge(){
   }
 }
 function bhanuLiveTick(){
-  if(document.hidden||document.body.classList.contains('is-market-closed')){return;}
+  // FIX 28 Nov 2026: do NOT skip the 60s refresher when the market is
+  // closed. The refresher re-runs the section loaders (ORB / Robot /
+  // Levels / Time Machine / News / Flow / Sectors / Quotes) so a cold-start
+  // failure self-heals within 60s. The live 2s price ticks are separate
+  // (bhanuLiveTimers) and already self-gate on market-closed, and
+  // bhanuLiveSet / bhanuLiveClock / bhanuQuoteFetch also handle the closed
+  // state, so the Market Closed / Frozen display is preserved.
+  if(document.hidden){return;}
   if(window.bhanuLiveInFlight){return;}
   if(!window.bhanuRefreshers.length){return;}
   window.bhanuLiveInFlight=true;
@@ -2400,8 +2407,8 @@ def _orb_scan() -> dict:
             return json.loads(watchlist.read_text())
         except Exception:  # noqa: BLE001
             pass
-    if poller_mod.is_running():
-        raise RuntimeError("ORB scan warming up")
+    # FIX 28 Nov 2026: compute on demand (cached) instead of raising a
+    # "warming up" error while the poller is running — see _api_flow.
     result = _cached("orb", 120, scanner_mod.scan_orb)
     scanner_mod.write_watchlist(result)
     return result
@@ -3562,8 +3569,10 @@ def _api_flow() -> dict:
     warmed = poller_mod.get_flow()
     if warmed is not None:
         return warmed
-    if poller_mod.is_running():
-        return {"series": [], "failed": [], "error": "Flow feed warming up"}
+    # FIX 28 Nov 2026: do NOT return a "warming up" error just because the
+    # poller is running. Compute on demand (cached 120s) so a cold start
+    # returns real data instead of an empty error the page treats as a
+    # hard failure.
     try:
         return _cached("api:flow", 120, charts_mod.flow_series)
     except Exception as exc:  # noqa: BLE001
@@ -3574,8 +3583,8 @@ def _api_sectors() -> dict:
     warmed = poller_mod.get_sectors()
     if warmed is not None:
         return warmed
-    if poller_mod.is_running():
-        return {"sectors": [], "failed": [], "error": "Sector feed warming up"}
+    # FIX 28 Nov 2026: compute on demand (cached) instead of returning a
+    # "warming up" error while the poller is running — see _api_flow.
     try:
         flow = _cached("api:flow", 120, charts_mod.flow_series)
         return charts_mod.sector_map(flow)
@@ -3595,8 +3604,8 @@ def _api_quotes() -> dict:
     if warmed is not None:
         return {"quotes": warmed,
                 "as_of": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST")}
-    if poller_mod.is_running():
-        return {"quotes": [], "error": "Index quotes warming up"}
+    # FIX 28 Nov 2026: compute on demand (cached) instead of returning a
+    # "warming up" error while the poller is running — see _api_flow.
     out = []
     for symbol, label in _QUOTE_SYMBOLS:
         try:
@@ -3632,8 +3641,8 @@ def _api_intraday(query: dict) -> dict:
     warmed = poller_mod.get_intraday(symbol)
     if warmed is not None:
         return warmed
-    if poller_mod.is_running():
-        return {"symbol": symbol, "line": [], "candles": [], "error": "Intraday feed warming up"}
+    # FIX 28 Nov 2026: compute on demand (cached) instead of returning a
+    # "warming up" error while the poller is running — see _api_flow.
     try:
         return _cached(f"chart:{symbol}", 60, lambda: charts_mod.intraday_series(symbol))
     except Exception as exc:  # noqa: BLE001
@@ -3805,8 +3814,8 @@ def _api_levels(query: dict, lang: str) -> dict:
             "html": _levels_table_html(warmed, lang),
             "top_symbol": rows[0].get("symbol", "") if rows else "",
         }
-    if poller_mod.is_running():
-        return {"html": "", "error": "Levels scan warming up"}
+    # FIX 28 Nov 2026: compute on demand (cached) instead of returning a
+    # "warming up" error while the poller is running — see _api_flow.
     try:
         result = _cached("levels", 60, levels_mod.scan_levels)
     except Exception as exc:  # noqa: BLE001
@@ -3823,8 +3832,8 @@ def _api_levelsbreakdown(query: dict, lang: str) -> dict:
     try:
         result = poller_mod.get_levels()
         if result is None:
-            if poller_mod.is_running():
-                return {"html": "", "error": "Levels scan warming up"}
+            # FIX 28 Nov 2026: compute on demand (cached) instead of
+            # returning a "warming up" error — see _api_flow.
             result = _cached("levels", 60, levels_mod.scan_levels)
     except Exception as exc:  # noqa: BLE001
         return {"html": "", "error": f"levels unavailable: {exc}"}
@@ -4081,8 +4090,8 @@ def _levels_mini_html(result: dict) -> str:
 def _api_levelsmini() -> dict:
     result = poller_mod.get_levels()
     if result is None:
-        if poller_mod.is_running():
-            return {"error": "Background scan warming up", "html": ""}
+        # FIX 28 Nov 2026: compute on demand (cached) instead of returning
+        # a "warming up" error while the poller is running — see _api_flow.
         try:
             result = _cached("levels", 60, levels_mod.scan_levels)
         except Exception as exc:  # noqa: BLE001
@@ -4094,10 +4103,15 @@ def _tm_mini_html(data: dict) -> str:
     setup = data.get("setup")
     mc = data.get("monte_carlo", {}) or {}
     if not setup and not mc.get("available"):
+        # FIX 28 Nov 2026: this branch used to say "warming up" even when
+        # the scan had FINISHED with no ORB setup (e.g. market closed /
+        # no breakout today) — so the section looked broken forever.
+        # Say so honestly instead.
         return (
             "<div class='card'><h3>Time Machine — today</h3>"
-            "<p class='muted'>Time Machine warming up — first 10,000-replay "
-            "check in progress…</p></div>"
+            "<p class='muted'>Aaj koi ORB setup nahi mila, isliye Time "
+            "Machine replay nahi kar paya — market band hone ya koi breakout "
+            "na hone par aisa hota hai.</p></div>"
         )
 
     def _fmt(value) -> str:
@@ -4125,8 +4139,10 @@ def _tm_mini_html(data: dict) -> str:
 def _api_tmmini() -> dict:
     data = poller_mod.get_timemachine()
     if data is None:
-        if poller_mod.is_running():
-            return {"error": "Background scan warming up", "html": ""}
+        # FIX 28 Nov 2026: compute on demand (cached) instead of returning
+        # a "warming up" error while the poller is running — see _api_flow.
+        # (The poller's timemachine tick can fail silently, leaving
+        # get_timemachine() None forever; on-demand is the self-heal.)
         try:
             data = _cached("timemachine", 600, timecheck_mod.collect_timemachine)
         except Exception as exc:  # noqa: BLE001
