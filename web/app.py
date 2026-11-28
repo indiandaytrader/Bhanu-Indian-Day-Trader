@@ -979,7 +979,10 @@ function bhanuLazyLine(id, symbol){
   var el=document.getElementById(id);if(!el)return;
   if(el.dataset.bhanuLoaded==='1'){return;}
   el.innerHTML='<p class="loading">Chart load ho raha hai…</p>';
-  bhanuFetchJson('/api/intraday?symbol='+encodeURIComponent(symbol)).then(function(p){
+  // FIX 28 Nov 2026: 60s fetch timeout (was 20s) — a cold Render server
+  // plus on-demand Yahoo fetch can take longer than 20s on first load,
+  // and the aborted fetch left the chart stuck at "try 1".
+  bhanuFetchJson('/api/intraday?symbol='+encodeURIComponent(symbol), 60000).then(function(p){
     if(!p||p.error||!p.line||!p.line.length){throw new Error(p&&p.error?p.error:'no price data');}
     el.innerHTML='';
     el.dataset.bhanuLoaded='1';
@@ -1015,17 +1018,33 @@ function bhanuFlowRender(id, p){
 function bhanuFlowChart(id){
   var el=document.getElementById(id);if(!el)return;
   el.innerHTML='<p class="muted">Loading flow chart — all stocks…</p>';
-  fetch('/api/flow').then(function(r){if(!r.ok){throw new Error('flow '+r.status);}return r.json();}).then(function(p){
-    if(!p||!p.series||p.series.length===0){bhanuUnavailable(el,p&&p.error?p.error:'no flow data');return;}
-    if(!bhanuFlowRender(id,p)){return;}
-    if(typeof bhanuMarkLive==='function'){bhanuMarkLive();}
-    window.bhanuRefreshers.push(function(){
-      return fetch('/api/flow').then(function(r){if(!r.ok){throw new Error('flow '+r.status);}return r.json();}).then(function(p2){
-        if(!p2||!p2.series||p2.series.length===0){throw new Error(p2&&p2.error?p2.error:'no flow data');}
-        bhanuFlowRender(id,p2);
+  // FIX 28 Nov 2026: retry on failure (was: gave up after one failed
+  // fetch and showed "could not load flow data" forever). A cold start
+  // can fail the first fetch; retry with backoff like the line charts.
+  var attempt=function(){
+    fetch('/api/flow').then(function(r){if(!r.ok){throw new Error('flow '+r.status);}return r.json();}).then(function(p){
+      if(!p||!p.series||p.series.length===0){throw new Error(p&&p.error?p.error:'no flow data');}
+      if(!bhanuFlowRender(id,p)){return;}
+      if(typeof bhanuMarkLive==='function'){bhanuMarkLive();}
+      window.bhanuRefreshers.push(function(){
+        return fetch('/api/flow').then(function(r){if(!r.ok){throw new Error('flow '+r.status);}return r.json();}).then(function(p2){
+          if(!p2||!p2.series||p2.series.length===0){throw new Error(p2&&p2.error?p2.error:'no flow data');}
+          bhanuFlowRender(id,p2);
+        });
       });
+    }).catch(function(e){
+      var n=parseInt(el.dataset.bhanuRetries||'0',10)+1;
+      el.dataset.bhanuRetries=String(n);
+      if(n<=8){
+        el.innerHTML='<p class="muted">Flow chart load nahi hua — retry ho raha hai… (try '+n+')</p>';
+        var delay=n<=2?15000:(n<=4?30000:60000);
+        setTimeout(attempt,delay);
+      }else{
+        bhanuUnavailable(el,'could not load flow data');
+      }
     });
-  }).catch(function(e){bhanuUnavailable(el,'could not load flow data');});
+  };
+  attempt();
 }
 function bhanuSectorRender(id, p){
   var el=document.getElementById(id);if(!el)return false;
@@ -1129,17 +1148,33 @@ function bhanuSectorRender(id, p){
 function bhanuSectorMap(id){
   var el=document.getElementById(id);if(!el)return;
   el.innerHTML='<p class="muted">Loading sector map…</p>';
-  fetch('/api/sectors').then(function(r){if(!r.ok){throw new Error('sectors '+r.status);}return r.json();}).then(function(p){
-    if(!p||!p.sectors||p.sectors.length===0){bhanuUnavailable(el,p&&p.error?p.error:'no sector data');return;}
-    bhanuSectorRender(id,p);
-    if(typeof bhanuMarkLive==='function'){bhanuMarkLive();}
-    window.bhanuRefreshers.push(function(){
-      return fetch('/api/sectors').then(function(r){if(!r.ok){throw new Error('sectors '+r.status);}return r.json();}).then(function(p2){
-        if(!p2||!p2.sectors||p2.sectors.length===0){throw new Error(p2&&p2.error?p2.error:'no sector data');}
-        bhanuSectorRender(id,p2);
+  // FIX 28 Nov 2026: retry on failure (was: gave up after one failed
+  // fetch and showed "could not load sector data" forever) — see
+  // bhanuFlowChart.
+  var attempt=function(){
+    fetch('/api/sectors').then(function(r){if(!r.ok){throw new Error('sectors '+r.status);}return r.json();}).then(function(p){
+      if(!p||!p.sectors||p.sectors.length===0){throw new Error(p&&p.error?p.error:'no sector data');}
+      bhanuSectorRender(id,p);
+      if(typeof bhanuMarkLive==='function'){bhanuMarkLive();}
+      window.bhanuRefreshers.push(function(){
+        return fetch('/api/sectors').then(function(r){if(!r.ok){throw new Error('sectors '+r.status);}return r.json();}).then(function(p2){
+          if(!p2||!p2.sectors||p2.sectors.length===0){throw new Error(p2&&p2.error?p2.error:'no sector data');}
+          bhanuSectorRender(id,p2);
+        });
       });
+    }).catch(function(e){
+      var n=parseInt(el.dataset.bhanuRetries||'0',10)+1;
+      el.dataset.bhanuRetries=String(n);
+      if(n<=8){
+        el.innerHTML='<p class="muted">Sector map load nahi hua — retry ho raha hai… (try '+n+')</p>';
+        var delay=n<=2?15000:(n<=4?30000:60000);
+        setTimeout(attempt,delay);
+      }else{
+        bhanuUnavailable(el,'could not load sector data');
+      }
     });
-  }).catch(function(e){bhanuUnavailable(el,'could not load sector data');});
+  };
+  attempt();
 }
 function bhanuCandleBoxes(wrap, boxes){
   var out=[];
