@@ -219,6 +219,8 @@ def monte_carlo(
     seed: int = DEFAULT_SEED,
     start_index: int = FIRST_TRADE_INDEX,
     collect_outcomes: bool = False,
+    brokerage_per_order: float = 0.0,
+    slippage_bps: float = 0.0,
 ) -> dict:
     """Replay the rest of the session ``n`` times from ``entry``.
 
@@ -239,6 +241,12 @@ def monte_carlo(
         Bar index inside the session where the trade starts (default 3,
         i.e. just after the 09:15-09:30 opening range). Replays run from
         there to the flat-by bar (index 71, closing 15:15 IST).
+    brokerage_per_order:
+        Brokerage fee per order in rupees (default 0). Applied twice
+        (entry + exit) per trade.
+    slippage_bps:
+        Slippage in basis points per side (default 0). Applied to both
+        entry and exit prices.
 
     Returns
     -------
@@ -247,6 +255,8 @@ def monte_carlo(
     ``reward_risk`` (target distance / stop distance, i.e. R of the target).
     With ``collect_outcomes=True`` the per-replay R values are also
     returned as ``"outcomes"`` (for the distribution chart).
+    Also returns ``avg_r_net`` which is the average R after brokerage
+    and slippage costs.
 
     Raises
     ------
@@ -258,6 +268,10 @@ def monte_carlo(
         raise ValueError("n must be positive")
     if not 0 <= start_index <= FLAT_BY_INDEX:
         raise ValueError(f"start_index must be between 0 and {FLAT_BY_INDEX}")
+    if brokerage_per_order < 0:
+        raise ValueError("brokerage_per_order must be non-negative")
+    if slippage_bps < 0:
+        raise ValueError("slippage_bps must be non-negative")
 
     bars = _normalise_bars(bars_5m)
     sessions = _sessions(bars)
@@ -281,7 +295,13 @@ def monte_carlo(
     rng = random.Random(seed)
     target_first = stop_first = neither = 0
     total_r = 0.0
+    total_r_net = 0.0
     outcomes: list[float] = []
+    outcomes_net: list[float] = []
+
+    # Cost per trade in rupees: 2 * brokerage + slippage on entry + exit
+    slippage_factor = slippage_bps / 10000.0  # bps to decimal
+    cost_per_trade_rs = 2 * brokerage_per_order + 2 * entry * slippage_factor
 
     for _ in range(n):
         price = entry
@@ -312,20 +332,37 @@ def monte_carlo(
         else:
             stop_first += 1
         total_r += outcome
+
+        # Net outcome after costs
+        if outcome > 0:  # target hit: exit at target
+            exit_price = target
+        elif outcome == -1.0:  # stop hit: exit at stop
+            exit_price = stop
+        else:  # neither: exit at final price
+            exit_price = entry * (1.0 + outcome * risk / entry) if direction == "long" else entry * (1.0 - outcome * risk / entry)
+        cost_rs = cost_per_trade_rs + abs(exit_price - entry) * slippage_factor
+        outcome_net = outcome - cost_rs / risk
+        total_r_net += outcome_net
+
         if collect_outcomes:
             outcomes.append(float(outcome))
+            outcomes_net.append(float(outcome_net))
 
     result = {
         "target_first_pct": 100.0 * target_first / n,
         "stop_first_pct": 100.0 * stop_first / n,
         "neither_pct": 100.0 * neither / n,
         "avg_r": total_r / n,
+        "avg_r_net": total_r_net / n,
         "n": n,
         "decisive": target_first + stop_first,
         "reward_risk": reward / risk,
+        "brokerage_per_order": brokerage_per_order,
+        "slippage_bps": slippage_bps,
     }
     if collect_outcomes:
         result["outcomes"] = outcomes
+        result["outcomes_net"] = outcomes_net
     return result
 
 
@@ -353,6 +390,8 @@ def history_replay(
     stop: float,
     target: float,
     direction: str = "long",
+    brokerage_per_order: float = 0.0,
+    slippage_bps: float = 0.0,
 ) -> dict:
     """Re-run the same rule on every past full session; count real outcomes.
 
@@ -371,17 +410,28 @@ def history_replay(
         its own per-session levels instead).
     direction:
         ``"long"`` or ``"short"``.
+    brokerage_per_order:
+        Brokerage fee per order in rupees (default 0). Applied twice
+        (entry + exit) per trade.
+    slippage_bps:
+        Slippage in basis points per side (default 0). Applied to both
+        entry and exit prices.
 
     Returns
     -------
     dict with ``fires``, ``target_wins``, ``stop_losses``, ``neither``,
-    ``avg_r`` and ``sessions`` (full sessions examined).
+    ``avg_r``, ``avg_r_net`` (after costs), and ``sessions`` (full sessions examined).
 
     Raises
     ------
     ValueError if fewer than 20 full sessions are available.
     """
     _check_levels(entry, stop, target, direction)
+    if brokerage_per_order < 0:
+        raise ValueError("brokerage_per_order must be non-negative")
+    if slippage_bps < 0:
+        raise ValueError("slippage_bps must be non-negative")
+
     bars = _normalise_bars(bars_5m)
     sessions = _sessions(bars)
     if len(sessions) < MIN_SESSIONS:
@@ -393,6 +443,9 @@ def history_replay(
     active_rule = rule if rule is not None else _default_rule(entry, stop, target, direction)
     fires = target_wins = stop_losses = neither = 0
     total_r = 0.0
+    total_r_net = 0.0
+
+    slippage_factor = slippage_bps / 10000.0
 
     for session in sessions:
         levels = active_rule(session)
@@ -416,24 +469,33 @@ def history_replay(
             continue
         fires += 1
         outcome: Optional[float] = None
+        exit_price: Optional[float] = None
         last_close = session[entry_idx]["close"]
         for bar in session[entry_idx : FLAT_BY_INDEX + 1]:
             # Stop checked before target, same as the Monte Carlo.
             if _touches_stop(bar["low"], bar["high"], lvl_stop, direction):
                 outcome = -1.0
+                exit_price = lvl_stop
                 break
             if _touches_target(bar["low"], bar["high"], lvl_target, direction):
                 outcome = reward / risk
+                exit_price = lvl_target
                 break
             last_close = bar["close"]
         if outcome is None:
             neither += 1
             outcome = _signed_r(last_close, lvl_entry, risk, direction)
+            exit_price = last_close
         elif outcome > 0:
             target_wins += 1
         else:
             stop_losses += 1
         total_r += outcome
+
+        # Net outcome after costs
+        cost_rs = 2 * brokerage_per_order + abs(exit_price - lvl_entry) * slippage_factor + 2 * lvl_entry * slippage_factor
+        outcome_net = outcome - cost_rs / risk
+        total_r_net += outcome_net
 
     return {
         "fires": fires,
@@ -441,6 +503,7 @@ def history_replay(
         "stop_losses": stop_losses,
         "neither": neither,
         "avg_r": (total_r / fires) if fires else 0.0,
+        "avg_r_net": (total_r_net / fires) if fires else 0.0,
         "sessions": len(sessions),
     }
 
