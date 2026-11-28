@@ -453,7 +453,12 @@ function bhanuLiveSet(state){
 function bhanuUpdateMarketBadge(){
   const badge = document.getElementById('market-status-badge');
   if(!badge)return;
-  if(state.marketOpen){
+  // FIX 28 Nov 2026: was `state.marketOpen` — `state` is not defined
+  // anywhere (ReferenceError), which broke every chart: bhanuMarkLive()
+  // calls this after each render, the throw was caught as a load failure,
+  // and the charts retried forever. Market-open is the body's
+  // is-market-closed class, as used everywhere else in this file.
+  if(!document.body.classList.contains('is-market-closed')){
     badge.innerHTML = '<span class="dot"></span> LIVE · 2s';
     badge.classList.remove('closed');
   }else{
@@ -985,9 +990,13 @@ function bhanuLazyLine(id, symbol){
   bhanuFetchJson('/api/intraday?symbol='+encodeURIComponent(symbol), 60000).then(function(p){
     if(!p||p.error||!p.line||!p.line.length){throw new Error(p&&p.error?p.error:'no price data');}
     el.innerHTML='';
-    el.dataset.bhanuLoaded='1';
     bhanuLineRender(id,p,symbol);
     if(typeof bhanuMarkLive==='function'){bhanuMarkLive();}
+    // FIX 28 Nov 2026: mark loaded only AFTER the render + mark-live
+    // steps succeed. It used to be set before them, so when bhanuMarkLive
+    // threw, the retry returned early (loaded==='1') and the chart stayed
+    // stuck at "try 1" forever.
+    el.dataset.bhanuLoaded='1';
   }).catch(function(e){
     var n=parseInt(el.dataset.bhanuRetries||'0',10)+1;
     el.dataset.bhanuRetries=String(n);
