@@ -991,12 +991,15 @@ function bhanuLazyLine(id, symbol){
   }).catch(function(e){
     var n=parseInt(el.dataset.bhanuRetries||'0',10)+1;
     el.dataset.bhanuRetries=String(n);
+    // DIAGNOSTIC 28 Nov 2026: show the real error so the cause is visible
+    // on the page instead of a generic retry message.
+    var em=String(e&&e.message?e.message:e).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     if(n<=8){
-      el.innerHTML='<p class="muted">Chart data load nahi hua — retry ho raha hai… (try '+n+')</p>';
+      el.innerHTML='<p class="muted">Chart data load nahi hua — retry ho raha hai… (try '+n+') — '+em+'</p>';
       var delay=n<=2?15000:(n<=4?30000:60000);
       setTimeout(function(){bhanuLazyLine(id,symbol);},delay);
     }else{
-      el.innerHTML='<p class="muted">Chart data load nahi ho paya — page refresh karein.</p>';
+      el.innerHTML='<p class="muted">Chart data load nahi ho paya — page refresh karein. ('+em+')</p>';
     }
   });
 }
@@ -1035,12 +1038,14 @@ function bhanuFlowChart(id){
     }).catch(function(e){
       var n=parseInt(el.dataset.bhanuRetries||'0',10)+1;
       el.dataset.bhanuRetries=String(n);
+      // DIAGNOSTIC 28 Nov 2026: show the real error (see bhanuLazyLine).
+      var em=String(e&&e.message?e.message:e).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
       if(n<=8){
-        el.innerHTML='<p class="muted">Flow chart load nahi hua — retry ho raha hai… (try '+n+')</p>';
+        el.innerHTML='<p class="muted">Flow chart load nahi hua — retry ho raha hai… (try '+n+') — '+em+'</p>';
         var delay=n<=2?15000:(n<=4?30000:60000);
         setTimeout(attempt,delay);
       }else{
-        bhanuUnavailable(el,'could not load flow data');
+        bhanuUnavailable(el,'could not load flow data ('+em+')');
       }
     });
   };
@@ -1165,12 +1170,14 @@ function bhanuSectorMap(id){
     }).catch(function(e){
       var n=parseInt(el.dataset.bhanuRetries||'0',10)+1;
       el.dataset.bhanuRetries=String(n);
+      // DIAGNOSTIC 28 Nov 2026: show the real error (see bhanuLazyLine).
+      var em=String(e&&e.message?e.message:e).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
       if(n<=8){
-        el.innerHTML='<p class="muted">Sector map load nahi hua — retry ho raha hai… (try '+n+')</p>';
+        el.innerHTML='<p class="muted">Sector map load nahi hua — retry ho raha hai… (try '+n+') — '+em+'</p>';
         var delay=n<=2?15000:(n<=4?30000:60000);
         setTimeout(attempt,delay);
       }else{
-        bhanuUnavailable(el,'could not load sector data');
+        bhanuUnavailable(el,'could not load sector data ('+em+')');
       }
     });
   };
