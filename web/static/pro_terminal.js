@@ -251,23 +251,23 @@
   // =========================================================================
   function getCanvasPalette() {
     const dark = state.theme === 'dark';
-    const forestGreen = '#2f9e5f';
-    const forestGreenSoft = dark ? 'rgba(47, 158, 95, 0.18)' : 'rgba(47, 158, 95, 0.12)';
-    const brickRed = '#d6455d';
-    const brickRedSoft = dark ? 'rgba(214, 69, 93, 0.18)' : 'rgba(214, 69, 93, 0.12)';
+    const forestGreen = '#34D399';
+    const forestGreenSoft = 'rgba(52, 211, 153, 0.18)';
+    const brickRed = '#F87171';
+    const brickRedSoft = 'rgba(248, 113, 113, 0.18)';
     return {
-      bg: dark ? '#0D131F' : '#FFFFFF',
-      grid: dark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.07)',
-      divider: dark ? 'rgba(148, 163, 184, 0.34)' : 'rgba(15, 23, 42, 0.22)',
-      axisText: dark ? '#94A3B8' : '#475569',
+      bg: '#0F172A',
+      grid: 'rgba(148, 163, 184, 0.12)',
+      divider: 'rgba(148, 163, 184, 0.34)',
+      axisText: '#94A3B8',
       pillText: '#FFFFFF',
       bull: forestGreen,
       bullSoft: forestGreenSoft,
       bear: brickRed,
       bearSoft: brickRedSoft,
-      blue: dark ? '#60A5FA' : '#2563EB',
-      gold: dark ? '#F59E0B' : '#D97706',
-      purple: dark ? '#A855F7' : '#7C3AED',
+      blue: '#3B82F6',
+      gold: '#FBBF24',
+      purple: '#A78BFA',
       obOpacity: 0.38,
       fvgOpacity: 0.30
     };
