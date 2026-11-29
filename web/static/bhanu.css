@@ -1,0 +1,359 @@
+/* bhanu.css
+ * BHANU PRO TERMINAL — Theme Variant Override
+ * Purpose: Swap the green/dark aesthetic → true dark (slate/red) theme
+ * Usage: add <link rel="stylesheet" href="/static/bhanu.css?v=1"> in <head>
+ *        OR paste this file into DevTools Sources for instant live preview
+ */
+
+/* =========================================================================
+   DESIGN TOKENS — BHANU DARK THEME OVERRIDES
+   All vars use !important so they override inline element styles.
+   ========================================================================= */
+:root {
+  /* Surfaces */
+  --bg:              #0F172A !important;
+  --bg-subtle:       #1E293B !important;
+  --card:            #1A2332 !important;
+  --card-hover:      #1E2A3C !important;
+  --card-elevated:   #1C2738 !important;
+  --elev:            #243447 !important;
+  --th:              #1C2738 !important;
+  --surface-blue:    #1E3A5F !important;
+  --surface-green:   #16403A !important;
+  --surface-red:     #3B1A1A !important;
+  --surface-gold:    #2E2510 !important;
+  --surface-purple:  #231E40 !important;
+
+  /* Typography */
+  --text:            #F1F5F9 !important;
+  --text-secondary:  #CBD5E1 !important;
+  --heading:         #F8FAFC !important;
+  --muted:           #94A3B8 !important;
+  --muted-2:         #64748B !important;
+  --muted-3:         #475569 !important;
+
+  /* Borders */
+  --border:          #334155 !important;
+  --border-soft:     #273347 !important;
+  --border-focus:    #60A5FA !important;
+
+  /* Grid / Dividers */
+  --grid:            #273347 !important;
+  --divider:         #334155 !important;
+
+  /* Accent */
+  --accent:          #3B82F6 !important;
+  --accent-hover:    #60A5FA !important;
+  --accent-soft:     rgba(59, 130, 246, 0.18) !important;
+  --accent-ring:     rgba(59, 130, 246, 0.45) !important;
+  --blue:            #3B82F6 !important;
+  --blue-bg:         rgba(59, 130, 246, 0.18) !important;
+  --blue-border:     rgba(59, 130, 246, 0.40) !important;
+  --blue-soft:       #60A5FA !important;
+
+  /* CALL (Green) & PUT (Red) — reversed from current theme */
+  --up:              #34D399 !important;
+  --up-bright:       #6EE7B7 !important;
+  --upbg:            #0F3D2E !important;
+  --upmid:           #1A5C45 !important;
+  --up-soft:         rgba(52, 211, 153, 0.15) !important;
+
+  --down:            #F87171 !important;
+  --down-bright:     #FCA5A5 !important;
+  --downbg:          #3B1515 !important;
+  --downmid:         #5C2222 !important;
+  --down-soft:       rgba(248, 113, 113, 0.15) !important;
+
+  /* Gold / Warning */
+  --gold:            #FBBF24 !important;
+  --gold-bright:     #FCD34D !important;
+  --gold-bg:         #2E2510 !important;
+  --gold-border:     #78500A !important;
+  --gold-soft:       rgba(251, 191, 36, 0.12) !important;
+
+  /* Purple */
+  --purple:          #A78BFA !important;
+  --purple-bg:       #231E40 !important;
+  --purple-soft:     rgba(167, 139, 250, 0.15) !important;
+
+  /* Header & Nav */
+  --header-bg:       #1A2332 !important;
+  --header-text:     #F1F5F9 !important;
+  --header-border:   #273347 !important;
+  --nav-bg:          rgba(15, 23, 42, 0.95) !important;
+  --nav-shadow:      0 1px 3px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.5) !important;
+
+  /* Shadows */
+  --shadow-card:      0 1px 2px rgba(0,0,0,0.25), 0 1px 3px rgba(0,0,0,0.3), 0 4px 12px rgba(0,0,0,0.25) !important;
+  --shadow-card-hover:0 2px 4px rgba(0,0,0,0.3), 0 4px 16px rgba(0,0,0,0.4), 0 8px 24px rgba(0,0,0,0.3) !important;
+  --shadow-elevated:  0 4px 6px rgba(0,0,0,0.3), 0 10px 30px rgba(0,0,0,0.4) !important;
+  --shadow-inset:     inset 0 1px 2px rgba(0,0,0,0.2) !important;
+  --shadow-button:    0 1px 2px rgba(0,0,0,0.2) !important;
+
+  /* Special */
+  --atm-bg:          rgba(251, 191, 36, 0.10) !important;
+  --gradient-bull:   linear-gradient(135deg, #16403A 0%, #1A2332 100%) !important;
+  --gradient-bear:   linear-gradient(135deg, #3B1515 0%, #1A2332 100%) !important;
+  --gradient-accent: linear-gradient(135deg, #3B82F6 0%, #60A5FA 100%) !important;
+  --gradient-header: linear-gradient(180deg, #1A2332 0%, #15202E 100%) !important;
+}
+
+/* =========================================================================
+   INLINE-ELEMENT OVERRIDES (hardcoded colors in HTML)
+   These target the literal inline style strings with !important.
+   ========================================================================= */
+
+/* Inline body theme backgrounds */
+body,
+body[data-theme="light"],
+body[data-theme="dark"] {
+  background-color: #0F172A !important;
+  color: #F1F5F9 !important;
+}
+
+/* Inline card/panel backgrounds */
+div[style*="background:#edf0f3"],
+div[style*="background:#f4f6fa"],
+div[style*="background:#f5f6f8"],
+div[style*="background:#fafbfc"],
+div[style*="background:#ffffff"],
+div[style*="background:#fff"],
+span[style*="background:#edf0f3"],
+span[style*="background:#f4f6fa"],
+span[style*="background:#ffffff"],
+td[style*="background:#f4f6fa"],
+td[style*="background:#edf0f3"],
+td[style*="background:#ffffff"],
+th[style*="background:#f4f6fa"],
+th[style*="background:#edf0f3"],
+th[style*="background:#ffffff"],
+p[style*="background:#f4f6fa"],
+p[style*="background:#edf0f3"] {
+  background-color: #1A2332 !important;
+  color: #F1F5F9 !important;
+}
+
+/* Inline text color overrides — dark → light */
+div[style*="color:#141a26"],
+div[style*="color:#1a1a2e"],
+div[style*="color:#0f172a"],
+div[style*="color:#111827"],
+div[style*="color:#334155"],
+div[style*="color:#374151"],
+span[style*="color:#141a26"],
+span[style*="color:#1a1a2e"],
+span[style*="color:#0f172a"],
+span[style*="color:#334155"],
+span[style*="color:#374151"],
+td[style*="color:#141a26"],
+td[style*="color:#1a1a2e"],
+td[style*="color:#0f172a"],
+td[style*="color:#334155"],
+th[style*="color:#6b7385"],
+th[style*="color:#64748b"],
+th[style*="color:#94a3b8"],
+b[style*="color:#141a26"],
+b[style*="color:#0f172a"],
+b[style*="color:#111827"],
+strong[style*="color:#141a26"],
+strong[style*="color:#0f172a"],
+label[style*="color:#334155"],
+label[style*="color:#141a26"],
+h3[style*="color:#141a26"],
+h3[style*="color:#0f172a"],
+h2[style*="color:#141a26"],
+h2[style*="color:#0f172a"] {
+  color: #F1F5F9 !important;
+}
+
+/* Inline border overrides */
+div[style*="border:1px solid #d9dee6"],
+div[style*="border:1px solid #e2e8f0"],
+div[style*="border:1px solid #e5e7eb"],
+div[style*="border:1px solid #e8ecf1"],
+span[style*="border:1px solid #d9dee6"],
+span[style*="border:1px solid #e2e8f0"],
+table[style*="border:1px solid #d9dee6"],
+table[style*="border:1px solid #e2e8f0"],
+p[style*="border:1px solid #d9dee6"] {
+  border-color: #334155 !important;
+}
+
+/* Inline muted text */
+div[style*="color:#6b7385"],
+div[style*="color:#64748b"],
+div[style*="color:#94a3b8"],
+span[style*="color:#6b7385"],
+span[style*="color:#64748b"],
+span[style*="color:#94a3b8"],
+small[style*="color:#6b7385"],
+small[style*="color:#64748b"] {
+  color: #94A3B8 !important;
+}
+
+/* Inline accent blue backgrounds */
+div[style*="background:#e8f0fe"],
+div[style*="background:#dbeafe"],
+div[style*="background:#eff6ff"],
+span[style*="background:#e8f0fe"],
+span[style*="background:#dbeafe"],
+span[style*="background:#eff6ff"],
+div[style*="background:#eef2ff"],
+span[style*="background:#eef2ff"] {
+  background-color: #1E3A5F !important;
+}
+
+/* Inline green backgrounds (bullish cards) */
+div[style*="background:#e7f5ec"],
+div[style*="background:#ecfdf5"],
+div[style*="background:#d1fae5"],
+div[style*="background:#f0fdf4"],
+span[style*="background:#e7f5ec"],
+span[style*="background:#ecfdf5"] {
+  background-color: #0F3D2E !important;
+}
+
+/* Inline red backgrounds (bearish cards) */
+div[style*="background:#fbe9ec"],
+div[style*="background:#fef2f2"],
+div[style*="background:#fee2e2"],
+div[style*="background:#fef2f2"],
+span[style*="background:#fbe9ec"],
+span[style*="background:#fef2f2"] {
+  background-color: #3B1515 !important;
+}
+
+/* Inline green text */
+div[style*="color:#059669"],
+div[style*="color:#10b981"],
+div[style*="color:#16a34a"],
+div[style*="color:#22c55e"],
+span[style*="color:#059669"],
+span[style*="color:#10b981"],
+span[style*="color:#16a34a"],
+span[style*="color:#22c55e"],
+td[style*="color:#059669"],
+td[style*="color:#10b981"],
+td[style*="color:#16a34a"] {
+  color: #34D399 !important;
+}
+
+/* Inline red text */
+div[style*="color:#dc2626"],
+div[style*="color:#ef4444"],
+div[style*="color:#d6455d"],
+div[style*="color:#b91c1c"],
+div[style*="color:#e11d48"],
+span[style*="color:#dc2626"],
+span[style*="color:#ef4444"],
+span[style*="color:#d6455d"],
+td[style*="color:#dc2626"],
+td[style*="color:#ef4444"],
+td[style*="color:#d6455d"] {
+  color: #F87171 !important;
+}
+
+/* Inline gold/amber */
+div[style*="color:#b7791f"],
+div[style*="color:#d97706"],
+div[style*="color:#f59e0b"],
+div[style*="color:#92400e"],
+span[style*="color:#b7791f"],
+span[style*="color:#d97706"],
+span[style*="color:#f59e0b"] {
+  color: #FBBF24 !important;
+}
+
+/* Inline gold/amber backgrounds */
+div[style*="background:#fffbeb"],
+div[style*="background:#fef3c7"],
+div[style*="background:#fefce8"],
+span[style*="background:#fffbeb"],
+span[style*="background:#fef3c7"] {
+  background-color: #2E2510 !important;
+}
+
+/* Inline purple backgrounds */
+div[style*="background:#f5f3ff"],
+div[style*="background:#ede9fe"],
+span[style*="background:#f5f3ff"],
+span[style*="background:#ede9fe"] {
+  background-color: #231E40 !important;
+}
+
+/* Inline SVG element overrides */
+svg[style*="background:#f4f6fa"],
+svg[style*="background:#edf0f3"],
+svg[style*="background:#f5f6f8"],
+svg[style*="background:#ffffff"] {
+  background-color: #1A2332 !important;
+}
+
+/* Inline button backgrounds */
+button[style*="background:#edf0f3"],
+button[style*="background:#f4f6fa"],
+button[style*="background:#ffffff"] {
+  background-color: #1E293B !important;
+  color: #F1F5F9 !important;
+}
+
+button[style*="color:#141a26"],
+button[style*="color:#0f172a"],
+button[style*="color:#111827"] {
+  color: #F1F5F9 !important;
+}
+
+/* Inline warning/alert backgrounds */
+div[style*="background:#fff3cd"],
+div[style*="background:#fef9c3"],
+div[style*="background:#fefce8"],
+details[style*="background:#fff3cd"] {
+  background-color: #2E2510 !important;
+  border-color: #78500A !important;
+  color: #FBBF24 !important;
+}
+
+details[style*="color:#666"],
+details[style*="color:#6b7280"] {
+  color: #94A3B8 !important;
+}
+
+/* Inline chart/detail backgrounds */
+div[style*="background:#f8f9fa"],
+div[style*="background:#f9fafb"],
+div[style*="background:#f1f5f9"] {
+  background-color: #1A2332 !important;
+}
+
+/* Inline selection-window / hover backgrounds */
+tr[style*="background:#f4f6fa"],
+tr[style*="background:#edf0f3"],
+tr[style*="background:#f8f9fa"] {
+  background-color: #1E2A3C !important;
+}
+
+tr[style*="background:#e7f5ec"] {
+  background-color: #0F3D2E !important;
+}
+
+tr[style*="background:#fbe9ec"] {
+  background-color: #3B1515 !important;
+}
+
+/* =========================================================================
+   SCROLLBAR — WEBKIT (dark)
+   ========================================================================= */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #475569;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #64748B;
+}
