@@ -1,4 +1,4 @@
-# web/app.py
+﻿# web/app.py
 """Bhanu Indian Day Trader — web dashboard.
 
 Stdlib-only HTTP server (no framework). Pages:
@@ -196,8 +196,8 @@ def _bottom_nav_html(lang: str, active: str) -> str:
 
 def _page(lang: str, title: str, body: str, head_extra: str = "", scripts: str = "",
           live: bool = False, active: str = "") -> str:
-    """Page shell. Default theme is dark (`data-theme="dark"`),
-    with instant light toggle persisted in localStorage. ``live=True`` adds
+    """Page shell. Default theme is light (`data-theme="light"`),
+    with instant dark toggle persisted in localStorage. ``live=True`` adds
     the LIVE indicator + auto-refresh engine (chart pages only)."""
     t = lambda k: i18n_mod.t(k, lang)
     live_html = ""
@@ -230,136 +230,13 @@ def _page(lang: str, title: str, body: str, head_extra: str = "", scripts: str =
         f"<span class='lang'><a href='?lang=en'>EN</a><a href='?lang=hi'>HI</a></span>"
     )
     return f"""<!DOCTYPE html>
-<html lang="en" data-theme="dark"><head><meta charset="utf-8">
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{_esc(title)} — Bhanu Indian Day Trader</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<style>
-:root{{--bg:#edf0f3;--card:#ffffff;--text:#141a26;--muted:#6b7385;--border:#d9dee6;
---accent:#2563eb;--up:#2f9e5f;--down:#d6455d;--upbg:#e7f5ec;--downbg:#fbe9ec;
---upmid:#9fd8b5;--downmid:#f0a9b5;--blue:#2563eb;--gold:#b7791f;--th:#f1f4f8;--grid:#eef1f5}}
-html[data-theme="dark"]{{--bg:#121417;--card:#1c1f24;--text:#e8e8e8;--muted:#9aa0a6;
---border:#333;--accent:#7aa2ff;--up:#2f9e5f;--down:#d6455d;--upbg:#173425;--downbg:#3a1d22;
---upmid:#2f9e5f;--downmid:#d6455d;--blue:#7aa2ff;--gold:#b7791f;--th:#24272c;--grid:#2a2d33}}
-body{{font:13px/1.4 Inter,system-ui,sans-serif;max-width:1400px;margin:0 auto;padding:0 22px 22px;
-background:var(--bg);color:var(--text)}}
-.mono{{font-family:'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}}
-.price-mono{{font-family:'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}}
-h1{{font:700 26px "Barlow Condensed",sans-serif;letter-spacing:.5px;margin:14px 0 4px}}
-h2{{font:700 19px "Barlow Condensed",sans-serif;letter-spacing:.6px;text-transform:uppercase;margin:12px 0 4px}}
-h3{{font:700 17px "Barlow Condensed",sans-serif;letter-spacing:.4px;text-transform:uppercase}}
-table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid var(--border);
-padding:6px 8px;text-align:left;overflow-wrap:break-word}}th{{background:var(--th)}}
-.table-wrap{{overflow-x:auto;max-width:100%;box-sizing:border-box}}
-.table-wrap>table{{table-layout:fixed;width:100%}}
-pre{{overflow-x:auto;max-width:100%;box-sizing:border-box}}
-.up{{color:var(--up)}} .down{{color:var(--down)}} .muted{{color:var(--muted)}}
-#ml-disc{{position:sticky;top:0;z-index:50;background:#fff7e0;border-bottom:1px solid #f1d58a;
-color:#6b4e00;font:12px Inter,system-ui,sans-serif;padding:7px 22px;text-align:center;margin:0 -22px}}
-.ml-top{{display:flex;align-items:center;gap:12px;margin:12px 0 8px}}
-.ml-top h1{{margin:0}}
-.ml-top .sp{{flex:1}}
-nav.seg{{margin:4px 0 12px}}
-nav.seg a{{display:inline-block;padding:6px 12px;font:600 12px Inter,sans-serif;color:var(--text);text-decoration:none}}
-nav.seg a:hover{{color:var(--accent)}}
-.lang{{margin-left:8px}}
-.lang a{{display:inline-block;border:1px solid var(--border);background:var(--card);border-radius:6px;padding:4px 8px;color:var(--text);text-decoration:none;font-size:12px;font-weight:600;margin-left:4px}}
-.lang a:hover{{border-color:var(--accent);color:var(--accent)}}
-.pill{{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--card);
-border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:600}}
-.dot{{width:7px;height:7px;border-radius:50%;background:var(--up);display:inline-block;
-animation:mlpulse 1.6s infinite}}
-@keyframes mlpulse{{0%{{box-shadow:0 0 0 0 rgba(47,158,95,.55)}}70%{{box-shadow:0 0 0 7px rgba(47,158,95,0)}}100%{{box-shadow:0 0 0 0 rgba(47,158,95,0)}}}}
-.seg{{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--card)}}
-.seg button{{border:0;background:none;padding:6px 12px;font:600 12px Inter,sans-serif;color:var(--text);cursor:pointer}}
-.seg button.on,nav.seg a.on{{background:#e6edf8;color:var(--accent)}}
-.card{{background:var(--card);border:1px solid var(--border);border-radius:8px;
-padding:16px;margin:16px 0;box-shadow:0 1px 3px rgba(0,0,0,0.06);
-box-sizing:border-box;max-width:100%}}
-.card h3{{margin-top:0}}
-.ml-h{{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}}
-.ml-h .sub{{color:var(--muted);font-size:11.5px}}
-.ml-h .sp{{flex:1}}
-.ml-h a{{font-size:11.5px;border:1px solid var(--border);background:var(--card);border-radius:6px;
-padding:4px 10px;color:var(--text);text-decoration:none}}
-.note{{color:var(--muted);font-size:10.5px;margin-top:8px}}
-.chart-wrap{{position:relative;width:100%}}
-.chart-box{{width:100%;height:300px}}
-.chart-box.tall{{height:420px}}
-.news-item{{border-left:3px solid var(--accent);padding:8px 12px;margin:8px 0;background:var(--card)}}
-.theme-btn{{float:right;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:4px 10px;cursor:pointer}}
-.sector-bar{{height:10px;border-radius:5px;background:var(--up)}}
-.sector-bar.down{{background:var(--down)}}
-.index-cards{{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}}
-.icard{{background:var(--card);border:1px solid var(--upmid);border-radius:4px;position:relative;height:76px;overflow:hidden}}
-.icard.neg{{border-color:var(--downmid)}}
-.icard .spark{{position:absolute;left:0;top:0;width:100%;height:46px}}
-.icard .lab{{position:absolute;left:6px;top:4px;background:rgba(255,255,255,.92);padding:2px 6px 3px;border-radius:3px;z-index:2}}
-.icard .lab b{{font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.4px;display:block;line-height:1}}
-.icard .foot{{position:absolute;left:0;right:0;bottom:0;height:30px;border-top:1px solid #edf0f3;
-padding:3px 8px;font-size:11px;display:flex;justify-content:space-between;align-items:center;background:var(--card)}}
-.icard .foot b{{font-weight:600;font-family:'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}}
-.loading{{color:var(--muted);font-style:italic}}
-.tag{{display:inline-block;font-size:9.5px;font-weight:700;border:1px solid currentColor;border-radius:3px;padding:0 5px;line-height:14px}}
-.tag.bull{{color:var(--up)}}.tag.bear{{color:var(--down)}}
-.opt-call{{color:var(--up);font-weight:700}}.opt-put{{color:var(--down);font-weight:700}}
-a.icard,a.tile,a.row{{text-decoration:none;color:inherit}}
-a.icard{{display:block}}
-.tfbtn{{border:1px solid var(--border);background:var(--card);border-radius:6px;padding:4px 10px;font:600 12px Inter,sans-serif;color:var(--text);cursor:pointer;margin-right:4px}}
-.tfbtn.on{{background:#e6edf8;color:var(--accent);border-color:var(--accent)}}
-.opill{{border:1px solid var(--border);background:var(--card);border-radius:999px;padding:4px 11px;font:600 11.5px Inter,sans-serif;color:var(--text);cursor:pointer;margin:2px 3px 2px 0}}
-.opill.on{{background:#e6edf8;color:var(--accent);border-color:var(--accent)}}
-.opill:disabled{{opacity:.45;cursor:not-allowed}}
-.stock-grid{{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:12px;align-items:start}}
-@media (max-width:900px){{.stock-grid{{grid-template-columns:1fr}}}}
-.stock-head{{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}}
-.stock-head .px{{font:700 22px 'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}}
-.setup-stats{{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0}}
-.setup-stats div{{background:#f1f4f8;border-radius:6px;padding:4px 6px;font-size:10px;color:var(--muted)}}
-.setup-stats b{{display:block;font-size:13.5px;color:var(--text);font-family:'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}}
-.counts{{font-size:9.5px;font-weight:700}}
-.counts .n{{font:700 20px 'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;line-height:1}}
-.sm-stage{{display:flex;gap:10px;align-items:stretch}}
-.sm-spaghetti{{flex:1;min-width:0;position:relative}}
-.sm-waterfall{{width:300px;flex:none;display:flex;flex-direction:column;gap:3px}}
-.tile{{position:relative;flex:1;border:1px solid var(--upmid);background:var(--upbg);border-radius:3px;overflow:hidden;min-height:44px}}
-.tile.bear{{border-color:var(--downmid);background:var(--downbg)}}
-.tile .lab{{position:absolute;left:3px;top:3px;background:rgba(255,255,255,.92);border-radius:2px;padding:1px 4px 2px;z-index:2;max-width:72%}}
-.tile .lab b{{font:700 11.5px "Barlow Condensed",sans-serif;letter-spacing:.3px;display:block;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
-.tile .lab span{{font-size:10px}}
-.tile .rk{{position:absolute;right:3px;top:3px;border:1px solid currentColor;border-radius:2px;font-size:9px;padding:0 3px;background:#fff;z-index:2}}
-.tile .px{{position:absolute;right:0;bottom:0;background:var(--text);color:#fff;font-size:9.5px;font-weight:700;padding:1px 4px;z-index:2}}
-.hz-wrap{{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px}}
-.hz-side h3{{margin:16px 0 6px;font-size:13px;font-weight:700}}
-.hz-side h3:first-child{{margin-top:0}}
-.hz-side h3 small{{font-weight:500;color:var(--muted);font-size:11px}}
-.row{{display:grid;grid-template-columns:20px 1fr 90px 60px;gap:6px;align-items:center;font-size:12.5px;padding:2px 0;border-radius:5px}}
-.row:hover{{background:#f3f6fa}}
-.bar{{height:8px;border-radius:2px}}
-.niftysep{{display:flex;justify-content:space-between;border-top:1.5px dashed var(--blue);color:var(--blue);font-size:11px;font-weight:700;padding-top:2px;margin:3px 0}}
-.badge{{font-size:10px;font-weight:800;background:var(--upbg);color:var(--up);border-radius:5px;padding:2px 7px;letter-spacing:.3px}}
-.tpanel{{border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:linear-gradient(180deg,#f7f9fd,#fff);margin:8px 0}}
-.tpanel .tt{{font-size:10px;color:var(--muted);letter-spacing:.6px;font-weight:700;display:flex;justify-content:space-between;gap:6px}}
-.tpanel .tn{{font-weight:700;font-size:12.5px;margin-top:3px}}
-.tpanel .tn .muted{{font-weight:500;font-size:11px}}
-.tpanel .ts{{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0}}
-.tpanel .ts div{{background:#f1f4f8;border-radius:6px;padding:4px 6px;font-size:10px;color:var(--muted)}}
-.tpanel .ts b{{display:block;font-size:13.5px;color:var(--text);font-family:'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}}
-.tpanel .tr{{display:flex;justify-content:space-between;gap:6px;font-size:10.5px;padding:3px 4px;border-radius:5px;font-family:'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}}
-.tpanel .tr:hover{{background:#e9f0fb}}
-.tpanel .rr{{display:flex;height:7px;border-radius:4px;overflow:hidden;margin-top:5px}}
-.tpanel .rr i{{display:block;height:100%}}
-.tpanel .rrl{{display:flex;justify-content:space-between;font-size:10px;margin-top:2px;font-family:'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}}
-.tpanel .st{{border-radius:7px;padding:6px 8px;margin:6px 0;font-size:11px;line-height:1.45}}
-.tpanel .st b{{font-size:10.5px;letter-spacing:.3px}}
-.tpanel .st.sig{{background:#e8f6ee;border:1px solid #a7dcbc}}
-.tpanel .st.none{{background:#f4f6f9;border:1px solid var(--border)}}
-.tpanel .st.warn{{background:#fff6dc;border:1px solid #f1d58a}}
-.tpanel .chk{{display:flex;flex-direction:column;gap:1px;margin:3px 0;font-size:11px}}
-.foot{{color:var(--muted);font-size:10.5px;text-align:center;padding:0 0 14px}}
-.divider{{height:1px;background:#d9dee6;margin:8px 0 6px}}
-</style><link rel="stylesheet" href="/static/terminal.css?v=2">{head_extra}</head>
+<link rel="stylesheet" href="/static/terminal.css?v=3">
+<link rel="stylesheet" href="/static/bhanu.css?v=1">{head_extra}</head>
 <body><div id="ml-disc"><b>Paper trading only · not investment advice.</b> Real NSE/Yahoo feeds; when market is closed, prices stay frozen.</div>
 <div class='ml-top'><span class='brand-mark'>BT</span><h1>Bhanu Indian Day Trader</h1><span class='sp'></span>
 <time class='session-clock' id='session-clock'></time>
@@ -368,26 +245,16 @@ a.icard{{display:block}}
 <button type='button' class='hdr-icon-btn' onclick="BhanuPro.openModal('alerts')" title='Smart Price Alerts' aria-label='Alerts'>🔔</button>
 <button type='button' class='hdr-icon-btn' onclick="BhanuPro.openModal('learn')" title='Hinglish Learning Hub &amp; Replay' aria-label='Learn'>🎓</button>
 <span class='paper-mode'>Paper terminal</span>
-<button type='button' aria-label='Toggle light or dark theme' class='theme-btn' onclick='bhanuTheme()'><span id='pro-theme-icon'>🌙</span> <span id='pro-theme-label'>Dark</span></button></div>
+<button type='button' aria-label='Toggle light or dark theme' class='theme-btn' onclick='if(window.BhanuPro&&typeof window.BhanuPro.toggleTheme==="function"){{BhanuPro.toggleTheme()}}'><span id='pro-theme-icon'>🌙</span> <span id='pro-theme-label'>Dark</span></button></div>
 <div class='nav-strip'>{nav}</div>
 <main><h2>{_esc(title)}</h2>{live_html}{body}</main>
 <p class="foot">Paper trading only — no real orders. Educational software, not investment advice.</p>
 {_modals_html()}
 {_bottom_nav_html(lang, active)}
 <script>
-document.querySelectorAll('.lang a').forEach(a=>{{
-  const u=new URL(location.href);u.searchParams.set('lang',new URL(a.href).searchParams.get('lang'));a.href=u.href;
-}});
-function bhanuTheme(){{
-  if(window.BhanuPro&&typeof window.BhanuPro.toggleTheme==='function'){{window.BhanuPro.toggleTheme();return;}}
-  var h=document.documentElement;
-  var next=h.getAttribute('data-theme')==='dark'?'light':'dark';
-  h.setAttribute('data-theme',next);
-  try{{localStorage.setItem('bhanu-theme',next);}}catch(e){{}}
-}}
-try{{var s=localStorage.getItem('bhanu-theme');if(s){{document.documentElement.setAttribute('data-theme',s);}}}}catch(e){{}}
+document.querySelectorAll('.lang a').forEach(a=>{{const u=new URL(location.href);u.searchParams.set('lang',new URL(a.href).searchParams.get('lang'));a.href=u.href;}});
 </script>
-<script src="/static/pro_terminal.js?v=3" defer></script>
+<script src="/static/pro_terminal.js?v=4" defer></script>
 {scripts}
 </body></html>"""
 
