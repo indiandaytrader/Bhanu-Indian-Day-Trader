@@ -196,8 +196,8 @@ def _bottom_nav_html(lang: str, active: str) -> str:
 
 def _page(lang: str, title: str, body: str, head_extra: str = "", scripts: str = "",
           live: bool = False, active: str = "") -> str:
-    """Page shell. Default theme is light (`data-theme="light"`),
-    with instant dark toggle persisted in localStorage. ``live=True`` adds
+    """Page shell. Default theme is dark (`data-theme="dark"`),
+    with instant light toggle persisted in localStorage. ``live=True`` adds
     the LIVE indicator + auto-refresh engine (chart pages only)."""
     t = lambda k: i18n_mod.t(k, lang)
     live_html = ""
@@ -230,13 +230,12 @@ def _page(lang: str, title: str, body: str, head_extra: str = "", scripts: str =
         f"<span class='lang'><a href='?lang=en'>EN</a><a href='?lang=hi'>HI</a></span>"
     )
     return f"""<!DOCTYPE html>
-<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<html lang="en" data-theme="dark"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{_esc(title)} — Bhanu Indian Day Trader</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/static/terminal.css?v=3">
-<link rel="stylesheet" href="/static/bhanu.css?v=1">{head_extra}</head>
+<link rel="stylesheet" href="/static/terminal.css?v=4">{head_extra}</head>
 <body><div id="ml-disc"><b>Paper trading only · not investment advice.</b> Real NSE/Yahoo feeds; when market is closed, prices stay frozen.</div>
 <div class='ml-top'><span class='brand-mark'>BT</span><h1>Bhanu Indian Day Trader</h1><span class='sp'></span>
 <time class='session-clock' id='session-clock'></time>
@@ -245,7 +244,7 @@ def _page(lang: str, title: str, body: str, head_extra: str = "", scripts: str =
 <button type='button' class='hdr-icon-btn' onclick="BhanuPro.openModal('alerts')" title='Smart Price Alerts' aria-label='Alerts'>🔔</button>
 <button type='button' class='hdr-icon-btn' onclick="BhanuPro.openModal('learn')" title='Hinglish Learning Hub &amp; Replay' aria-label='Learn'>🎓</button>
 <span class='paper-mode'>Paper terminal</span>
-<button type='button' aria-label='Toggle light or dark theme' class='theme-btn' onclick='if(window.BhanuPro&&typeof window.BhanuPro.toggleTheme==="function"){{BhanuPro.toggleTheme()}}'><span id='pro-theme-icon'>🌙</span> <span id='pro-theme-label'>Dark</span></button></div>
+<button type='button' aria-label='Toggle light or dark theme' class='theme-btn' onclick='if(window.BhanuPro&amp;&amp;typeof window.BhanuPro.toggleTheme==="function"){{BhanuPro.toggleTheme()}}'><span id='pro-theme-icon'>🌙</span> <span id='pro-theme-label'>Dark</span></button></div>
 <div class='nav-strip'>{nav}</div>
 <main><h2>{_esc(title)}</h2>{live_html}{body}</main>
 <p class="foot">Paper trading only — no real orders. Educational software, not investment advice.</p>
@@ -406,6 +405,7 @@ function bhanuChartOpts(h){
     layout:{background:{color:'transparent'},textColor:dark?'#c9c9c9':'#333'},
     grid:{vertLines:{color:dark?'#2a2d33':'#eee'},horzLines:{color:dark?'#2a2d33':'#eee'}},
     rightPriceScale:{borderVisible:false},
+    localization:{locale:'en-IN',timeFormatter:function(t){try{return new Date(t*1000).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:false});}catch(e){return '';}}},
     timeScale:{timeVisible:true,secondsVisible:false,borderVisible:false}};
 }
 function bhanuUnavailable(el,why){
@@ -838,6 +838,14 @@ function bhanuLineRender(id, p, symbol){
   var s=ch.addAreaSeries({lineColor:col,topColor:bhanuAreaTop(col),bottomColor:'rgba(0,0,0,0)',lineWidth:3,crosshairMarkerVisible:true,crosshairMarkerRadius:4,crosshairMarkerBorderColor:col,crosshairMarkerBackgroundColor:col});
   s.setData(p.line);ch.timeScale().fitContent();
   window.addEventListener('resize',function(){ch.applyOptions({width:el.clientWidth||900});});
+  // FIX 1 Dec 2026: ResizeObserver — the chart can be created while its
+  // grid card is still settling (fonts/layout), so clientWidth may be
+  // wrong at creation and window-resize alone never corrects it
+  // (BANKNIFTY intraday chart showed truncated on 29 Nov live check).
+  if(typeof ResizeObserver!=='undefined'){
+    var _ro=new ResizeObserver(function(){var w=el.clientWidth||900;if(w>0){ch.applyOptions({width:w});}});
+    _ro.observe(el);
+  }
   window.bhanuLines[id]={el:el,chart:ch,series:s,line:p.line.slice(),lastTime:lastTime,lastValue:lastVal,color:col};
   bhanuStartLiveLine(id,symbol);
 }
@@ -3306,7 +3314,7 @@ def chain_page(lang: str, query: dict) -> str:
     body += (
         f"<section class='card'><h3>{symbol} · {_esc(expiry)}</h3>"
         f"<p class='muted'>{'Last good snapshot' if error else 'Snapshot'} · "
-        f"{_esc(chain.get('source', 'NSE'))} as of {_esc(chain.get('as_on') or 'unknown')} · received {_esc(snapshot['received'])}</p>"
+        f"{_esc(chain.get('source', 'NSE'))} as of {_esc(chain.get('as_on') or snapshot.get('received', 'unknown'))} · received {_esc(snapshot['received'])}</p>"
         "<div class='table-wrap'><table class='chain-table'><thead><tr><th colspan='8' class='opt-call'>CALL · CE</th>"
         "<th rowspan='2'>Strike</th><th colspan='8' class='opt-put'>PUT · PE</th></tr><tr>"
         + ("<th>LTP</th><th>Feed IV %</th><th>OI</th><th>Model IV %</th><th>Delta</th><th>Gamma</th><th>Theta/day</th><th>Vega/pt</th>" * 2)

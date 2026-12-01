@@ -35,6 +35,17 @@ from bhanu import volume as volume_mod
 IST = ZoneInfo("Asia/Kolkata")
 
 
+def _terminal_css() -> str:
+    """The external design-system stylesheet.
+
+    The terminal redesign moved all styling out of per-page inline
+    ``<style>`` blocks into /static/terminal.css (light default + dark
+    alternate tokens). Tests that assert on CSS now read this file.
+    """
+    css_path = Path(__file__).resolve().parent.parent / "web" / "static" / "terminal.css"
+    return css_path.read_text(encoding="utf-8")
+
+
 def _bars_5m():
     """Synthetic NIFTY 5m bars for 26 Nov 2026, 09:15-10:00 IST."""
     base = datetime(2026, 11, 26, 9, 15, tzinfo=IST)
@@ -427,6 +438,7 @@ class TestNews(unittest.TestCase):
                 patch.object(news_mod, "fetch_yahoo_headlines", return_value=(yahoo_items, "")),
                 patch.object(news_mod, "fetch_bse_announcements", return_value=([], "bse note")),
                 patch.object(news_mod, "fetch_marketaux_news", return_value=([], "no key")),
+                patch.object(news_mod, "fetch_google_news", return_value=([], "")),
                 patch("bhanu.data.fetch_quote", return_value={
                     "price": 25900.0, "prev_close": 25800.0, "change_pct": 0.39,
                 }),
@@ -682,6 +694,7 @@ class TestMarketaux(unittest.TestCase):
                              return_value=(mx_items, "")),
                 patch.object(news_mod, "fetch_yahoo_headlines",
                              return_value=(yahoo_items, "")),
+                patch.object(news_mod, "fetch_google_news", return_value=([], "")),
                 patch("bhanu.data.fetch_quote", return_value={
                     "price": 25900.0, "prev_close": 25800.0, "change_pct": 0.39}),
             ]
@@ -707,6 +720,7 @@ class TestMarketaux(unittest.TestCase):
             patch.object(news_mod, "fetch_bse_announcements",
                          return_value=([], "bse note")),
             patch.object(news_mod, "fetch_yahoo_headlines", return_value=([], "")),
+            patch.object(news_mod, "fetch_google_news", return_value=([], "")),
             patch("bhanu.data.fetch_quote", return_value={
                 "price": 100.0, "prev_close": 100.0, "change_pct": change_pct}),
         ]
@@ -1819,10 +1833,13 @@ class TestLiveRefresh(unittest.TestCase):
             self.assertIn("<span class='lang'>", html)
         page = app_mod._page("en", "x", "", active="orb")
         self.assertIn("<a href='/orb?lang=en' class='on'>", page)
-        css = re.search(r"<style>(.*?)</style>", page, re.S).group(1)
-        self.assertIn("--accent:#2563eb", css)   # light theme blue
-        self.assertIn("--accent:#7aa2ff", css)   # dark theme blue
-        self.assertIn("nav.seg a{", css)
+        # Styling moved to the external /static/terminal.css design system;
+        # the tab-bar rules now live there, so assert against that file.
+        self.assertIn("/static/terminal.css", page)
+        css = _terminal_css()
+        self.assertIn("--accent: #2563EB;", css)   # light theme blue
+        self.assertIn("--accent: #60A5FA;", css)   # dark theme blue
+        self.assertIn("nav.seg a {", css)
         self.assertIn("nav.seg a.on", css)
         self.assertIn(".ml-top", css)
         # The old plain-link nav styling is gone.
@@ -1838,8 +1855,8 @@ class TestLiveRefresh(unittest.TestCase):
             l1, l2 = sorted((_lum(fg), _lum(bg)), reverse=True)
             return (l1 + 0.05) / (l2 + 0.05)
 
-        self.assertGreaterEqual(_contrast("#2563eb", "#edf0f3"), 4.5)
-        self.assertGreaterEqual(_contrast("#7aa2ff", "#121417"), 4.5)
+        self.assertGreaterEqual(_contrast("#2563EB", "#F4F6FA"), 4.5)
+        self.assertGreaterEqual(_contrast("#60A5FA", "#06090F"), 4.5)
 
     def test_live_js_handles_hidden_tab_failure_and_retry(self):
         from web import app as app_mod
@@ -1922,11 +1939,17 @@ class TestTableOverflow(unittest.TestCase):
     def test_table_wrap_css(self):
         from web import app as app_mod
         page = app_mod._page("en", "x", "")
-        css = page[page.find("<style>"):page.find("</style>")]
-        self.assertIn(".table-wrap{overflow-x:auto", css)
-        self.assertIn(".table-wrap>table{table-layout:fixed", css)
-        self.assertIn("overflow-wrap:break-word", css)
-        self.assertIn("box-sizing:border-box", css)
+        # Styling lives in the external /static/terminal.css design system,
+        # not in a per-page inline <style> block.
+        self.assertIn("/static/terminal.css", page)
+        css = _terminal_css()
+        self.assertIn(".table-wrap {", css)
+        self.assertIn("overflow-x: auto", css)
+        self.assertIn("overflow-wrap: break-word", css)
+        self.assertIn("box-sizing: border-box", css)
+        # Wide tables keep a readable minimum width inside the wrapper.
+        self.assertIn(".chain-table {", css)
+        self.assertIn("min-width: 1100px", css)
 
     def test_levels_table_stays_in_its_box(self):
         from unittest.mock import patch
@@ -1988,13 +2011,21 @@ class TestTableOverflow(unittest.TestCase):
     def test_chain_and_skills_tables_stay_in_their_boxes(self):
         from unittest.mock import patch
         from web import app as app_mod
-        from bhanu import options as options_mod
-        chain = {"underlying": 25800.0, "atm": 25800, "pcr": 1.0,
-                 "ce_oi": 1000, "pe_oi": 1000,
-                 "strikes": [{"strike": 25800,
-                              "ce": {"lastPrice": 100.0, "openInterest": 1000},
-                              "pe": {"lastPrice": 90.0, "openInterest": 900}}]}
-        with patch.object(options_mod, "fetch_chain", return_value=chain):
+        # The chain page renders the poller's PUBLISHED snapshot (NSE, with
+        # Upstox fallback), not a live NSE fetch — so patch poller.get_chain,
+        # not options.fetch_chain (that old path no longer feeds the page).
+        snapshot = {
+            "data": {
+                "underlying": 25800.0, "as_on": "2026-11-26 12:00:00",
+                "expiry": "2026-12-03",
+                "expiries": {"2026-12-03": {
+                    "strikes": [{"strike": 25800,
+                                  "ce": {"oi": 1000, "last_price": 100.0, "iv": 12.75},
+                                  "pe": {"oi": 900, "last_price": 90.0, "iv": 12.75}}],
+                    "atm_strike": 25800, "total_ce_oi": 1000, "total_pe_oi": 900,
+                    "pcr": 0.9, "max_pain": 25800}}},
+            "received": "2026-11-26 12:00:00", "error": None}
+        with patch.object(poller_mod, "get_chain", return_value=snapshot):
             html = app_mod.chain_page("en", {"symbol": ["NIFTY"]})
         self.assertIn("table-wrap", html)
         # /skills renders instantly now — the table arrives lazily
@@ -2940,19 +2971,20 @@ class TestMarketLabLook(unittest.TestCase):
         self.assertIn("JetBrains+Mono", page)
 
     def test_palette_vars(self):
-        import re
         from web import app as app_mod
-        css = re.search(r"<style>(.*?)</style>",
-                        app_mod._page("en", "x", ""), re.S).group(1)
-        for var in ("--bg:#edf0f3", "--accent:#2563eb", "--up:#2f9e5f",
-                    "--down:#d6455d", "--upbg:#e7f5ec", "--downbg:#fbe9ec",
-                    "--upmid:#9fd8b5", "--downmid:#f0a9b5",
-                    "--gold:#b7791f"):
+        # Styling moved to the external /static/terminal.css design system
+        # (light default + dark alternate token sets).
+        self.assertIn("/static/terminal.css", app_mod._page("en", "x", ""))
+        css = _terminal_css()
+        for var in ("--bg: #F4F6FA;", "--accent: #2563EB;", "--up: #059669;",
+                    "--down: #DC2626;", "--upbg: #ECFDF5;", "--downbg: #FEF2F2;",
+                    "--upmid: #A7F3D0;", "--downmid: #FECACA;",
+                    "--gold: #D97706;"):
             self.assertIn(var, css)
         for cls in (".tpanel", ".icard", ".tile", ".sm-stage",
                     ".sm-waterfall", ".hz-wrap", ".row", ".niftysep",
-                    ".badge", ".pill", ".dot", ".ml-h", ".seg",
-                    ".ml-top", "nav.seg"):
+                    ".badge", ".pill", ".dot", ".ml-h", "nav.seg",
+                    ".ml-top"):
             self.assertIn(cls, css)
 
     def test_home_sections_in_reference_order(self):
@@ -2984,8 +3016,9 @@ class TestMarketLabLook(unittest.TestCase):
         html = app_mod.home("en")
         self.assertIn("<span class='dot'></span> LIVE · last update", html)
         self.assertNotIn("● LIVE", html)
-        js = app_mod._chart_js()
-        self.assertIn("mlpulse", app_mod._page("en", "x", ""))
+        # The dot is a CSS-animated pulse (not a static ● bullet): the
+        # keyframes now live in the external design-system stylesheet.
+        self.assertIn("calmLivePulse", _terminal_css())
         self.assertIn('class="dot"', app_mod._live_js())
 
     def test_flow_is_spaghetti_svg_not_line_chart(self):

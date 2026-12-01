@@ -74,7 +74,11 @@ def fetch(symbol):
     if not token:
         return {"error": "Upstox access token unavailable"}
     instrument = INSTRUMENTS[symbol]
-    expiry = _nearest_expiry(instrument, symbol, token)
+    # Single HTTP request: pick the expiry from the calendar (NIFTY weekly =
+    # next Tuesday, BANKNIFTY = last Thursday of the month) instead of a
+    # second /option/contract round-trip. Fewer requests is better for the
+    # Cloudflare front, and a single call keeps the fetch atomic.
+    expiry = _fallback_expiry(symbol)
     params = urlencode({"instrument_key": instrument,
                         "expiry_date": expiry.isoformat()})
     try:

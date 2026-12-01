@@ -312,11 +312,11 @@
   }
 
   function initTheme() {
-    let saved = 'light';
+    let saved = 'dark';
     try {
       const s = localStorage.getItem(STORAGE_KEYS.theme);
       if (s === 'dark' || s === 'light') saved = s;
-    } catch (e) { /* default light */ }
+    } catch (e) { /* default dark */ }
     applyTheme(saved);
   }
 

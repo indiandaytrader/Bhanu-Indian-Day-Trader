@@ -302,11 +302,15 @@ def _evaluate_breakout_readiness(
 
 
 def orb_hit(bars: pd.DataFrame) -> dict[str, Any] | None:
-    """Find the status of ORB for the given bars.
+    """Find the ORB breakout for the given bars.
 
-    Returns a dict with ``state`` (``"scanned"`` or ``"breakout"``),
-    ``direction``, ``trade_ready``, ``signal_state``, ``timestamp_ist``,
-    etc., or ``None`` if no opening range exists yet.
+    Returns a dict with ``state`` ``"breakout"``, ``direction``
+    (``"long"``/``"short"``), ``trade_ready``, ``signal_state``,
+    ``timestamp_ist``, etc. — or ``None`` when no opening range exists
+    yet OR the range is established but no bar has closed outside it.
+    (A "scanned" range with no breakout is not a setup, so it is not
+    returned; callers use :func:`orb_range` to detect the range-only
+    state honestly.)
     """
     rng = orb_range(bars)
     if rng is None:
@@ -350,16 +354,11 @@ def orb_hit(bars: pd.DataFrame) -> dict[str, Any] | None:
                 "timestamp_ist": ts.strftime("%Y-%m-%d %H:%M:%S IST"),
             }
 
-    # Range established but no breakout yet.
-    return {
-        "state": "scanned",
-        "direction": None,
-        "range_high": range_high,
-        "range_low": range_low,
-        "trade_ready": False,
-        "signal_state": None,
-        "timestamp_ist": datetime.now(_IST_TZ).strftime("%Y-%m-%d %H:%M:%S IST"),
-    }
+    # Range established but no breakout yet — not a setup. Return None so
+    # callers that plan an entry (charts.orb_chart) treat it as "no hit"
+    # and render the range-only chart. The "scanned" state is still
+    # reported per-symbol by scan_orb below (via orb_range).
+    return None
 
 
 def scan_orb(universe: dict[str, str] | None = None) -> dict[str, Any]:
@@ -395,29 +394,44 @@ def scan_orb(universe: dict[str, str] | None = None) -> dict[str, Any]:
             continue
         usable += 1
         res = orb_hit(bars)
-        if res is None:
-            continue
-
         last = bars.iloc[-1]
         vol = float(last["volume"]) if pd.notna(last["volume"]) else 0.0
-        ref_price = res.get("close") or (res["range_high"] + res["range_low"]) / 2.0
-        row_state = "breakout" if res["state"] == "breakout" else "scanned"
-        entry = {
-            "symbol": name,
-            "yahoo_symbol": symbol,
-            **res,
-            "state": row_state,
-            "trade_ready": bool(res.get("trade_ready", False)),
-            "signal_state": res.get("signal_state"),
-            "volume": vol,
-            "price_x_volume": float(ref_price) * vol,
-            "date": str(bars.index[-1].date()),
-        }
-
-        if row_state == "breakout":
+        if res is not None:
+            # Confirmed breakout.
+            ref_price = res.get("close") or (res["range_high"] + res["range_low"]) / 2.0
+            entry = {
+                "symbol": name,
+                "yahoo_symbol": symbol,
+                **res,
+                "state": "breakout",
+                "trade_ready": bool(res.get("trade_ready", False)),
+                "signal_state": res.get("signal_state"),
+                "volume": vol,
+                "price_x_volume": float(ref_price) * vol,
+                "date": str(bars.index[-1].date()),
+            }
             hits.append(entry)
         else:
-            scanned.append(entry)
+            # No breakout. Report the range-only ("scanned") state honestly
+            # when the opening range is established — not a hit, still tracked.
+            rng = orb_range(bars)
+            if rng is None:
+                continue
+            ref_price = (rng[0] + rng[1]) / 2.0
+            scanned.append({
+                "symbol": name,
+                "yahoo_symbol": symbol,
+                "state": "scanned",
+                "direction": None,
+                "range_high": rng[0],
+                "range_low": rng[1],
+                "trade_ready": False,
+                "signal_state": None,
+                "timestamp_ist": now_ist.strftime("%Y-%m-%d %H:%M:%S IST"),
+                "volume": vol,
+                "price_x_volume": ref_price * vol,
+                "date": str(bars.index[-1].date()),
+            })
 
     hits.sort(key=lambda h: h["price_x_volume"], reverse=True)
     scanned.sort(key=lambda s: s["price_x_volume"], reverse=True)
